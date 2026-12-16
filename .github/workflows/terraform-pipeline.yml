@@ -28,6 +28,12 @@ on:
         required: true
       OCI_PRIVATE_KEY:
         required: true
+      ORACLE_COMPUTE_COMPARTMENT_ID:
+        required: true
+      ORACLE_NETWORK_COMPARTMENT_ID:
+        required: true
+      ORACLE_STORAGE_COMPARTMENT_ID:
+        required: true
 
 jobs:
   plan:
@@ -42,6 +48,9 @@ jobs:
       OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
       OCI_REGION: ${{ secrets.OCI_REGION }}
       OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+      ORACLE_COMPUTE_COMPARTMENT_ID: ${{ secrets.ORACLE_COMPUTE_COMPARTMENT_ID }}
+      ORACLE_NETWORK_COMPARTMENT_ID: ${{ secrets.ORACLE_NETWORK_COMPARTMENT_ID }}
+      ORACLE_STORAGE_COMPARTMENT_ID: ${{ secrets.ORACLE_STORAGE_COMPARTMENT_ID }}
 
   apply:
     name: Terraform Apply
@@ -57,3 +66,6 @@ jobs:
       OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
       OCI_REGION: ${{ secrets.OCI_REGION }}
       OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+      ORACLE_COMPUTE_COMPARTMENT_ID: ${{ secrets.ORACLE_COMPUTE_COMPARTMENT_ID }}
+      ORACLE_NETWORK_COMPARTMENT_ID: ${{ secrets.ORACLE_NETWORK_COMPARTMENT_ID }}
+      ORACLE_STORAGE_COMPARTMENT_ID: ${{ secrets.ORACLE_STORAGE_COMPARTMENT_ID }}
