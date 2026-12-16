@@ -23,12 +23,12 @@ on:
         type: boolean
         default: false
     secrets:
-      # Proxmox secrets
+      # Proxmox secrets (token-based)
       PROXMOX_ENDPOINT:
         required: false
-      PROXMOX_USERNAME:
+      PROXMOX_TOKEN_ID:
         required: false
-      PROXMOX_PASSWORD:
+      PROXMOX_TOKEN_SECRET:
         required: false
       PROXMOX_INSECURE:
         required: false
@@ -59,8 +59,8 @@ jobs:
       terraform-version: ${{ inputs.terraform-version }}
     secrets:
       PROXMOX_ENDPOINT: ${{ secrets.PROXMOX_ENDPOINT }}
-      PROXMOX_USERNAME: ${{ secrets.PROXMOX_USERNAME }}
-      PROXMOX_PASSWORD: ${{ secrets.PROXMOX_PASSWORD }}
+      PROXMOX_TOKEN_ID: ${{ secrets.PROXMOX_TOKEN_ID }}
+      PROXMOX_TOKEN_SECRET: ${{ secrets.PROXMOX_TOKEN_SECRET }}
       PROXMOX_INSECURE: ${{ secrets.PROXMOX_INSECURE }}
 
   apply-proxmox:
@@ -73,8 +73,8 @@ jobs:
       terraform-version: ${{ inputs.terraform-version }}
     secrets:
       PROXMOX_ENDPOINT: ${{ secrets.PROXMOX_ENDPOINT }}
-      PROXMOX_USERNAME: ${{ secrets.PROXMOX_USERNAME }}
-      PROXMOX_PASSWORD: ${{ secrets.PROXMOX_PASSWORD }}
+      PROXMOX_TOKEN_ID: ${{ secrets.PROXMOX_TOKEN_ID }}
+      PROXMOX_TOKEN_SECRET: ${{ secrets.PROXMOX_TOKEN_SECRET }}
       PROXMOX_INSECURE: ${{ secrets.PROXMOX_INSECURE }}
 
   # Route based on infra_target - Oracle

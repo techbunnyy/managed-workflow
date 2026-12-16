@@ -14,9 +14,9 @@ on:
     secrets:
       PROXMOX_ENDPOINT:
         required: true
-      PROXMOX_USERNAME:
+      PROXMOX_TOKEN_ID:
         required: true
-      PROXMOX_PASSWORD:
+      PROXMOX_TOKEN_SECRET:
         required: true
       PROXMOX_INSECURE:
         required: true
@@ -28,8 +28,8 @@ jobs:
     environment: terraform-prod
     env:
       PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_ENDPOINT }}
-      PROXMOX_VE_USERNAME: ${{ secrets.PROXMOX_USERNAME }}
-      PROXMOX_VE_PASSWORD: ${{ secrets.PROXMOX_PASSWORD }}
+      PROXMOX_VE_USERNAME: ${{ secrets.PROXMOX_TOKEN_ID }}
+      PROXMOX_VE_PASSWORD: ${{ secrets.PROXMOX_TOKEN_SECRET }}
       PROXMOX_VE_INSECURE: ${{ secrets.PROXMOX_INSECURE }}
       TF_IN_AUTOMATION: true
 
