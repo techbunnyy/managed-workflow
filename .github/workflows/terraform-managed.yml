@@ -1,0 +1,112 @@
+name: Terraform Managed Workflow (Multi-Target Consumer)
+
+on:
+  workflow_call:
+    inputs:
+      infra_target:
+        description: 'Infrastructure target (proxmox or oracle)'
+        required: true
+        type: string
+      working-directory:
+        description: 'Working directory for Terraform'
+        required: false
+        type: string
+        default: '.'
+      terraform-version:
+        description: 'Terraform version'
+        required: false
+        type: string
+        default: '1.17.3'
+      plan_only:
+        description: 'Run plan only (skip apply)'
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      # Proxmox secrets
+      PROXMOX_ENDPOINT:
+        required: false
+      PROXMOX_USERNAME:
+        required: false
+      PROXMOX_PASSWORD:
+        required: false
+      PROXMOX_INSECURE:
+        required: false
+      # Oracle secrets
+      OCI_USER:
+        required: false
+      OCI_FINGERPRINT:
+        required: false
+      OCI_TENANCY:
+        required: false
+      OCI_REGION:
+        required: false
+      OCI_PRIVATE_KEY:
+        required: false
+      ORACLE_NETWORK_COMPARTMENT_ID:
+        required: false
+      ORACLE_COMPUTE_COMPARTMENT_ID:
+        required: false
+
+jobs:
+  # Route based on infra_target - Proxmox
+  plan-proxmox:
+    if: ${{ inputs.infra_target == 'proxmox' }}
+    name: Terraform Plan (Proxmox)
+    uses: ./.github/workflows/terraform/proxmox/plan.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      terraform-version: ${{ inputs.terraform-version }}
+    secrets:
+      PROXMOX_ENDPOINT: ${{ secrets.PROXMOX_ENDPOINT }}
+      PROXMOX_USERNAME: ${{ secrets.PROXMOX_USERNAME }}
+      PROXMOX_PASSWORD: ${{ secrets.PROXMOX_PASSWORD }}
+      PROXMOX_INSECURE: ${{ secrets.PROXMOX_INSECURE }}
+
+  apply-proxmox:
+    if: ${{ inputs.infra_target == 'proxmox' && github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.plan_only != true && needs.plan-proxmox.outputs.has_changes == 'true' }}
+    needs: plan-proxmox
+    name: Terraform Apply (Proxmox)
+    uses: ./.github/workflows/terraform/proxmox/apply.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      terraform-version: ${{ inputs.terraform-version }}
+    secrets:
+      PROXMOX_ENDPOINT: ${{ secrets.PROXMOX_ENDPOINT }}
+      PROXMOX_USERNAME: ${{ secrets.PROXMOX_USERNAME }}
+      PROXMOX_PASSWORD: ${{ secrets.PROXMOX_PASSWORD }}
+      PROXMOX_INSECURE: ${{ secrets.PROXMOX_INSECURE }}
+
+  # Route based on infra_target - Oracle
+  plan-oracle:
+    if: ${{ inputs.infra_target == 'oracle' }}
+    name: Terraform Plan (Oracle)
+    uses: ./.github/workflows/terraform/oracle/plan.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      terraform-version: ${{ inputs.terraform-version }}
+    secrets:
+      OCI_USER: ${{ secrets.OCI_USER }}
+      OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+      OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+      OCI_REGION: ${{ secrets.OCI_REGION }}
+      OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+      ORACLE_NETWORK_COMPARTMENT_ID: ${{ secrets.ORACLE_NETWORK_COMPARTMENT_ID }}
+      ORACLE_COMPUTE_COMPARTMENT_ID: ${{ secrets.ORACLE_COMPUTE_COMPARTMENT_ID }}
+
+  apply-oracle:
+    if: ${{ inputs.infra_target == 'oracle' && github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.plan_only != true && needs.plan-oracle.outputs.has_changes == 'true' }}
+    needs: plan-oracle
+    name: Terraform Apply (Oracle)
+    uses: ./.github/workflows/terraform/oracle/apply.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      terraform-version: ${{ inputs.terraform-version }}
+    secrets:
+      OCI_USER: ${{ secrets.OCI_USER }}
+      OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+      OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+      OCI_REGION: ${{ secrets.OCI_REGION }}
+      OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+      ORACLE_NETWORK_COMPARTMENT_ID: ${{ secrets.ORACLE_NETWORK_COMPARTMENT_ID }}
+      ORACLE_COMPUTE_COMPARTMENT_ID: ${{ secrets.ORACLE_COMPUTE_COMPARTMENT_ID }}

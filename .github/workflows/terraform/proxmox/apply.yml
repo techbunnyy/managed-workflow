@@ -1,0 +1,76 @@
+name: Terraform Apply (Proxmox)
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        type: string
+        default: .
+        required: false
+      terraform-version:
+        type: string
+        default: "1.17.3"
+        required: false
+    secrets:
+      PROXMOX_ENDPOINT:
+        required: true
+      PROXMOX_USERNAME:
+        required: true
+      PROXMOX_PASSWORD:
+        required: true
+      PROXMOX_INSECURE:
+        required: true
+
+jobs:
+  apply:
+    name: Terraform Apply
+    runs-on: self-hosted
+    environment: terraform-prod
+    env:
+      PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_ENDPOINT }}
+      PROXMOX_VE_USERNAME: ${{ secrets.PROXMOX_USERNAME }}
+      PROXMOX_VE_PASSWORD: ${{ secrets.PROXMOX_PASSWORD }}
+      PROXMOX_VE_INSECURE: ${{ secrets.PROXMOX_INSECURE }}
+      TF_IN_AUTOMATION: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ inputs.terraform-version }}
+
+      - name: Prepare state directory
+        run: |
+          mkdir -p /home/runner/terraform-proxmox-state
+          echo "State directory ready"
+
+      - name: Terraform Init
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          terraform init \
+            -backend-config="path=/home/runner/terraform-proxmox-state/terraform.tfstate" \
+            -lock=false
+
+      - name: Download tfplan artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan-${{ github.run_id }}-proxmox
+          path: ${{ inputs.working-directory }}
+
+      - name: Terraform Apply
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          terraform apply \
+            -no-color \
+            -auto-approve \
+            tfplan
+
+      - name: Cleanup
+        if: always()
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          rm -rf .terraform .terraform.lock.hcl tfplan
+          echo "Cleanup complete"
