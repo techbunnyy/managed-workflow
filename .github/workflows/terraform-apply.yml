@@ -65,6 +65,12 @@ jobs:
         with:
           terraform_version: ${{ inputs.terraform-version }}
 
+      - name: Download Plan Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: terraform-plan
+          path: ${{ inputs.working-directory }}
+
       - name: Create Terraform State Directory
         run: mkdir -p /home/runner/terraform-state && ls -la /home/runner/terraform-state
 
@@ -85,11 +91,16 @@ jobs:
             -no-color
           echo "✅ Terraform initialized"
 
-      - name: Terraform Plan (Validation)
+      - name: Verify Plan Artifact
         working-directory: ${{ inputs.working-directory }}
         run: |
-          terraform plan -no-color -out=tfplan
-          echo "✅ Plan validation completed"
+          if [ -f tfplan ]; then
+            echo "✅ Plan artifact found"
+            ls -lh tfplan
+          else
+            echo "❌ Plan artifact not found"
+            exit 1
+          fi
 
       - name: Terraform Apply
         working-directory: ${{ inputs.working-directory }}
