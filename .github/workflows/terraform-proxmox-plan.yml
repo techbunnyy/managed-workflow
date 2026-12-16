@@ -1,0 +1,94 @@
+name: Terraform Plan (Proxmox)
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        type: string
+        default: .
+        required: false
+      terraform-version:
+        type: string
+        default: "1.17.3"
+        required: false
+    secrets:
+      PROXMOX_ENDPOINT:
+        required: true
+      PROXMOX_TOKEN_ID:
+        required: true
+      PROXMOX_TOKEN_SECRET:
+        required: true
+      PROXMOX_INSECURE:
+        required: true
+
+jobs:
+  plan:
+    name: Terraform Plan
+    runs-on: self-hosted
+    env:
+      PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_ENDPOINT }}
+      PROXMOX_VE_USERNAME: ${{ secrets.PROXMOX_TOKEN_ID }}
+      PROXMOX_VE_PASSWORD: ${{ secrets.PROXMOX_TOKEN_SECRET }}
+      PROXMOX_VE_INSECURE: ${{ secrets.PROXMOX_INSECURE }}
+      TF_IN_AUTOMATION: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ inputs.terraform-version }}
+
+      - name: Prepare state directory
+        run: |
+          mkdir -p /home/runner/terraform-proxmox-state
+          echo "State directory ready at /home/runner/terraform-proxmox-state"
+
+      - name: Terraform Init
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          terraform init \
+            -backend-config="path=/home/runner/terraform-proxmox-state/terraform.tfstate" \
+            -lock=false
+
+      - name: Terraform Validate
+        working-directory: ${{ inputs.working-directory }}
+        run: terraform validate
+
+      - name: Terraform Plan
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          terraform plan \
+            -no-color \
+            -out=tfplan \
+            -lock=false
+
+      - name: Check for changes
+        working-directory: ${{ inputs.working-directory }}
+        id: plan-status
+        run: |
+          if terraform show tfplan | grep -q "No changes"; then
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+          else
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Upload tfplan artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ github.run_id }}-proxmox
+          path: ${{ inputs.working-directory }}/tfplan
+          retention-days: 1
+
+      - name: Cleanup
+        if: always()
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          rm -rf .terraform .terraform.lock.hcl
+          echo "Cleanup complete"
+
+    outputs:
+      has_changes: ${{ steps.plan-status.outputs.has_changes }}

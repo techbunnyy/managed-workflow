@@ -1,0 +1,92 @@
+name: Terraform Apply (Oracle)
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        type: string
+        default: .
+        required: false
+      terraform-version:
+        type: string
+        default: "1.17.3"
+        required: false
+    secrets:
+      OCI_USER:
+        required: true
+      OCI_FINGERPRINT:
+        required: true
+      OCI_TENANCY:
+        required: true
+      OCI_REGION:
+        required: true
+      OCI_PRIVATE_KEY:
+        required: true
+      ORACLE_NETWORK_COMPARTMENT_ID:
+        required: false
+      ORACLE_COMPUTE_COMPARTMENT_ID:
+        required: false
+
+jobs:
+  apply:
+    name: Terraform Apply
+    runs-on: self-hosted
+    environment: terraform-prod
+    env:
+      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY }}
+      TF_VAR_region: ${{ secrets.OCI_REGION }}
+      TF_VAR_network_compartment_id: ${{ secrets.ORACLE_NETWORK_COMPARTMENT_ID }}
+      TF_VAR_compute_compartment_id: ${{ secrets.ORACLE_COMPUTE_COMPARTMENT_ID }}
+      TF_IN_AUTOMATION: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ inputs.terraform-version }}
+
+      - name: Prepare state directory
+        run: |
+          mkdir -p /home/runner/terraform-oracle-state
+          echo "State directory ready"
+
+      - name: Write OCI API key
+        run: |
+          mkdir -p ~/.oci
+          cat > ~/.oci/oci_api_key.pem << 'EOF'
+          ${{ secrets.OCI_PRIVATE_KEY }}
+          EOF
+          chmod 600 ~/.oci/oci_api_key.pem
+          echo "OCI API key configured"
+
+      - name: Terraform Init
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          terraform init \
+            -backend-config="path=/home/runner/terraform-oracle-state/terraform.tfstate" \
+            -lock=false
+
+      - name: Download tfplan artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan-${{ github.run_id }}-oracle
+          path: ${{ inputs.working-directory }}
+
+      - name: Terraform Apply
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          terraform apply \
+            -no-color \
+            -auto-approve \
+            tfplan
+
+      - name: Cleanup
+        if: always()
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          rm -rf .terraform .terraform.lock.hcl tfplan
+          rm -f ~/.oci/oci_api_key.pem
+          echo "Cleanup complete"

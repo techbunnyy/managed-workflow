@@ -53,7 +53,7 @@ jobs:
   plan-proxmox:
     if: ${{ inputs.infra_target == 'proxmox' }}
     name: Terraform Plan (Proxmox)
-    uses: ./.github/workflows/terraform/proxmox/plan.yml
+    uses: techbunnyy/managed-workflow/.github/workflows/terraform-proxmox-plan.yml@main
     with:
       working-directory: ${{ inputs.working-directory }}
       terraform-version: ${{ inputs.terraform-version }}
@@ -67,7 +67,7 @@ jobs:
     if: ${{ inputs.infra_target == 'proxmox' && github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.plan_only != true && needs.plan-proxmox.outputs.has_changes == 'true' }}
     needs: plan-proxmox
     name: Terraform Apply (Proxmox)
-    uses: ./.github/workflows/terraform/proxmox/apply.yml
+    uses: techbunnyy/managed-workflow/.github/workflows/terraform-proxmox-apply.yml@main
     with:
       working-directory: ${{ inputs.working-directory }}
       terraform-version: ${{ inputs.terraform-version }}
@@ -81,7 +81,7 @@ jobs:
   plan-oracle:
     if: ${{ inputs.infra_target == 'oracle' }}
     name: Terraform Plan (Oracle)
-    uses: ./.github/workflows/terraform/oracle/plan.yml
+    uses: techbunnyy/managed-workflow/.github/workflows/terraform-oracle-plan.yml@main
     with:
       working-directory: ${{ inputs.working-directory }}
       terraform-version: ${{ inputs.terraform-version }}
@@ -98,7 +98,7 @@ jobs:
     if: ${{ inputs.infra_target == 'oracle' && github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.plan_only != true && needs.plan-oracle.outputs.has_changes == 'true' }}
     needs: plan-oracle
     name: Terraform Apply (Oracle)
-    uses: ./.github/workflows/terraform/oracle/apply.yml
+    uses: techbunnyy/managed-workflow/.github/workflows/terraform-oracle-apply.yml@main
     with:
       working-directory: ${{ inputs.working-directory }}
       terraform-version: ${{ inputs.terraform-version }}
