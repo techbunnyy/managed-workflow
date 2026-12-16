@@ -44,7 +44,7 @@ env:
 jobs:
   terraform-apply:
     name: Terraform Apply
-    runs-on: [self-hosted, terraform]
+    runs-on: self-hosted
     environment: 
       name: terraform-prod
     

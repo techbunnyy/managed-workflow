@@ -39,7 +39,7 @@ env:
 jobs:
   terraform-plan:
     name: Terraform Plan
-    runs-on: [self-hosted, terraform]
+    runs-on: self-hosted
     
     steps:
       - name: Checkout Code
