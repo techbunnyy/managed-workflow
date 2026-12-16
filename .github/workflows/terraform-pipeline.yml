@@ -1,0 +1,59 @@
+name: Terraform CI/CD Pipeline (Reusable)
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        required: false
+        type: string
+        default: .
+        description: Working directory for Terraform
+      terraform-version:
+        required: false
+        type: string
+        default: "1.17.3"
+      trigger-apply:
+        required: false
+        type: boolean
+        default: false
+        description: Automatically run apply after plan (use for main/prod branches)
+    secrets:
+      OCI_USER:
+        required: true
+      OCI_FINGERPRINT:
+        required: true
+      OCI_TENANCY:
+        required: true
+      OCI_REGION:
+        required: true
+      OCI_PRIVATE_KEY:
+        required: true
+
+jobs:
+  plan:
+    name: Terraform Plan
+    uses: techbunnyy/managed-workflow/.github/workflows/terraform-plan.yml@main
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      terraform-version: ${{ inputs.terraform-version }}
+    secrets:
+      OCI_USER: ${{ secrets.OCI_USER }}
+      OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+      OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+      OCI_REGION: ${{ secrets.OCI_REGION }}
+      OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+
+  apply:
+    name: Terraform Apply
+    needs: plan
+    if: ${{ inputs.trigger-apply == true }}
+    uses: techbunnyy/managed-workflow/.github/workflows/terraform-apply.yml@main
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      terraform-version: ${{ inputs.terraform-version }}
+    secrets:
+      OCI_USER: ${{ secrets.OCI_USER }}
+      OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+      OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+      OCI_REGION: ${{ secrets.OCI_REGION }}
+      OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}

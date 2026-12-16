@@ -1,0 +1,104 @@
+name: Terraform Plan (Reusable Workflow)
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        required: false
+        type: string
+        default: .
+        description: Working directory for Terraform
+      terraform-version:
+        required: false
+        type: string
+        default: "1.17.3"
+        description: Terraform version to use
+    secrets:
+      OCI_USER:
+        required: true
+      OCI_FINGERPRINT:
+        required: true
+      OCI_TENANCY:
+        required: true
+      OCI_REGION:
+        required: true
+      OCI_KEY_PATH:
+        required: false
+      OCI_PRIVATE_KEY:
+        required: true
+
+env:
+  TF_VERSION: ${{ inputs.terraform-version }}
+  TF_VAR_region: ${{ secrets.OCI_REGION }}
+  OCI_CLI_USER: ${{ secrets.OCI_USER }}
+  OCI_CLI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+  OCI_CLI_TENANCY: ${{ secrets.OCI_TENANCY }}
+  OCI_CLI_KEY_FILE: ~/.oci/oci_api_key.pem
+  OCI_CLI_REGION: ${{ secrets.OCI_REGION }}
+
+jobs:
+  terraform-plan:
+    name: Terraform Plan
+    runs-on: [self-hosted, terraform]
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform CLI
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: ${{ inputs.terraform-version }}
+
+      - name: Create Terraform State Directory
+        run: mkdir -p /home/runner/terraform-state && ls -la /home/runner/terraform-state
+
+      - name: Setup OCI Config
+        run: |
+          mkdir -p ~/.oci
+          cat > ~/.oci/oci_api_key.pem << 'EOF'
+          ${{ secrets.OCI_PRIVATE_KEY }}
+          EOF
+          chmod 600 ~/.oci/oci_api_key.pem
+          echo "✅ OCI config ready"
+
+      - name: Initialize Terraform
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          terraform init \
+            -backend-config="path=/home/runner/terraform-state/terraform.tfstate" \
+            -no-color
+          echo "✅ Terraform initialized"
+
+      - name: Validate Configuration
+        working-directory: ${{ inputs.working-directory }}
+        run: terraform validate -no-color
+
+      - name: Terraform Format Check
+        working-directory: ${{ inputs.working-directory }}
+        run: terraform fmt -check -recursive || true
+
+      - name: Terraform Plan
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          terraform plan -no-color -out=tfplan
+          echo "✅ Plan completed"
+
+      - name: Save Plan Artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: terraform-plan
+          path: ${{ inputs.working-directory }}/tfplan
+          retention-days: 1
+
+      - name: Display Plan Summary
+        working-directory: ${{ inputs.working-directory }}
+        run: terraform show -no-color tfplan | tail -50
+
+      - name: Cleanup
+        if: always()
+        run: |
+          rm -f ~/.oci/oci_api_key.pem
+          find . -type d -name ".terraform" -exec rm -rf {} + 2>/dev/null || true
+          find . -type f -name ".terraform.lock.hcl" -delete 2>/dev/null || true
+          du -sh .
