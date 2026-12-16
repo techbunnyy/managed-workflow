@@ -14,15 +14,13 @@ on:
         default: "1.17.3"
         description: Terraform version to use
     secrets:
-      OCI_USER:
+      ORACLE_USER_ID:
         required: true
-      OCI_FINGERPRINT:
+      ORACLE_FINGERPRINT:
         required: true
-      OCI_TENANCY:
+      ORACLE_TENANCY_ID:
         required: true
-      OCI_REGION:
-        required: true
-      OCI_PRIVATE_KEY:
+      ORACLE_API_KEY:
         required: true
       ORACLE_COMPUTE_COMPARTMENT_ID:
         required: true
@@ -33,20 +31,20 @@ on:
 
 env:
   TF_VERSION: ${{ inputs.terraform-version }}
-  TF_VAR_region: ${{ secrets.OCI_REGION }}
-  TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY }}
-  TF_VAR_user_ocid: ${{ secrets.OCI_USER }}
-  TF_VAR_fingerprint: ${{ secrets.OCI_FINGERPRINT }}
-  TF_VAR_private_key: ${{ secrets.OCI_PRIVATE_KEY }}
+  TF_VAR_region: ap-mumbai-1
+  TF_VAR_tenancy_ocid: ${{ secrets.ORACLE_TENANCY_ID }}
+  TF_VAR_user_ocid: ${{ secrets.ORACLE_USER_ID }}
+  TF_VAR_fingerprint: ${{ secrets.ORACLE_FINGERPRINT }}
+  TF_VAR_private_key: ${{ secrets.ORACLE_API_KEY }}
   TF_VAR_network_compartment_id: ${{ secrets.ORACLE_NETWORK_COMPARTMENT_ID }}
   TF_VAR_compute_compartment_id: ${{ secrets.ORACLE_COMPUTE_COMPARTMENT_ID }}
   TF_VAR_storage_compartment_id: ${{ secrets.ORACLE_STORAGE_COMPARTMENT_ID }}
   TF_VAR_ssh_public_key_path: /home/runner/.ssh/id_rsa.pub
-  OCI_CLI_USER: ${{ secrets.OCI_USER }}
-  OCI_CLI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
-  OCI_CLI_TENANCY: ${{ secrets.OCI_TENANCY }}
+  OCI_CLI_USER: ${{ secrets.ORACLE_USER_ID }}
+  OCI_CLI_FINGERPRINT: ${{ secrets.ORACLE_FINGERPRINT }}
+  OCI_CLI_TENANCY: ${{ secrets.ORACLE_TENANCY_ID }}
   OCI_CLI_KEY_FILE: ~/.oci/oci_api_key.pem
-  OCI_CLI_REGION: ${{ secrets.OCI_REGION }}
+  OCI_CLI_REGION: ap-mumbai-1
 
 jobs:
   terraform-plan:
