@@ -52,7 +52,7 @@ jobs:
   apply:
     name: Terraform Apply
     needs: plan
-    if: ${{ inputs.trigger-apply == true }}
+    if: ${{ inputs.trigger-apply == true && needs.plan.outputs.has-changes == 'true' }}
     uses: techbunnyy/managed-workflow/.github/workflows/terraform-apply.yml@main
     with:
       working-directory: ${{ inputs.working-directory }}

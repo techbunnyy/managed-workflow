@@ -13,6 +13,10 @@ on:
         type: string
         default: "1.17.3"
         description: Terraform version to use
+    outputs:
+      has-changes:
+        description: "Whether the plan contains any changes (true/false)"
+        value: ${{ jobs.terraform-plan.outputs.has-changes }}
     secrets:
       ORACLE_USER_ID:
         required: true
@@ -50,6 +54,8 @@ jobs:
   terraform-plan:
     name: Terraform Plan
     runs-on: self-hosted
+    outputs:
+      has-changes: ${{ steps.check-plan.outputs.has-changes }}
     
     steps:
       - name: Checkout Code
@@ -108,6 +114,32 @@ jobs:
           else
             echo "❌ Plan failed - no tfplan artifact"
             exit 1
+          fi
+
+      - name: Check if Plan Has Changes
+        id: check-plan
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          # Check if tfplan contains any changes
+          if terraform show -json tfplan 2>/dev/null | grep -q '"change_count":'; then
+            CHANGE_COUNT=$(terraform show -json tfplan 2>/dev/null | grep '"resource_changes"' | wc -l)
+            if [ "$CHANGE_COUNT" -gt 0 ]; then
+              echo "has-changes=true" >> $GITHUB_OUTPUT
+              echo "✅ Plan contains changes - apply will run"
+            else
+              echo "has-changes=false" >> $GITHUB_OUTPUT
+              echo "ℹ️ Plan shows no changes - apply will be skipped"
+            fi
+          else
+            # Fallback: check plan summary
+            terraform show -no-color tfplan | tail -5 | grep -i "no changes" > /dev/null 2>&1
+            if [ $? -eq 0 ]; then
+              echo "has-changes=false" >> $GITHUB_OUTPUT
+              echo "ℹ️ Plan shows no changes - apply will be skipped"
+            else
+              echo "has-changes=true" >> $GITHUB_OUTPUT
+              echo "✅ Plan contains changes - apply will run"
+            fi
           fi
 
       - name: Save Plan Artifact
