@@ -74,7 +74,16 @@ jobs:
           path: ${{ inputs.working-directory }}
 
       - name: Create Terraform State Directory
-        run: mkdir -p /home/runner/terraform-state && ls -la /home/runner/terraform-state
+        run: |
+          # Dynamically create state directory based on repo name
+          STATE_DIR="/home/runner/${{ github.event.repository.name }}-tfstate"
+          if [ ! -d "$STATE_DIR" ]; then
+            echo "📁 Creating state directory: $STATE_DIR"
+            mkdir -p "$STATE_DIR"
+          else
+            echo "✅ State directory already exists: $STATE_DIR"
+          fi
+          ls -la "$STATE_DIR"
 
       - name: Setup OCI Config
         run: |
@@ -88,10 +97,11 @@ jobs:
       - name: Initialize Terraform
         working-directory: ${{ inputs.working-directory }}
         run: |
+          STATE_DIR="/home/runner/${{ github.event.repository.name }}-tfstate"
           terraform init \
-            -backend-config="path=/home/runner/terraform-state/terraform.tfstate" \
+            -backend-config="path=$STATE_DIR/terraform.tfstate" \
             -no-color
-          echo "✅ Terraform initialized"
+          echo "✅ Terraform initialized with state: $STATE_DIR/terraform.tfstate"
 
       - name: Verify Plan Artifact
         working-directory: ${{ inputs.working-directory }}
