@@ -11,6 +11,16 @@ on:
         type: string
         default: "1.17.3"
         required: false
+      bootstrap_state:
+        description: Import resources into an empty state before planning
+        type: boolean
+        default: false
+        required: false
+      state_imports:
+        description: Newline-delimited Terraform address|node/vmid pairs
+        type: string
+        default: ''
+        required: false
     secrets:
       PROXMOX_ENDPOINT:
         required: true
@@ -23,17 +33,17 @@ on:
 
 jobs:
   plan:
-    name: Terraform Plan
+    name: Terraform Plan (Proxmox)
     runs-on: self-hosted
     env:
       PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_ENDPOINT }}
-      PROXMOX_VE_USERNAME: ${{ secrets.PROXMOX_TOKEN_ID }}
-      PROXMOX_VE_PASSWORD: ${{ secrets.PROXMOX_TOKEN_SECRET }}
+      PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_TOKEN_ID }}=${{ secrets.PROXMOX_TOKEN_SECRET }}
       PROXMOX_VE_INSECURE: ${{ secrets.PROXMOX_INSECURE }}
       TF_IN_AUTOMATION: true
+      TF_PLUGIN_CACHE_DIR: /home/runner/.terraform.d/plugin-cache
 
     steps:
-      - name: Checkout code
+      - name: Checkout consumer repository
         uses: actions/checkout@v4
 
       - name: Setup Terraform
@@ -41,38 +51,102 @@ jobs:
         with:
           terraform_version: ${{ inputs.terraform-version }}
 
-      - name: Prepare state directory
+      - name: Prepare persistent state and provider cache
         run: |
-          mkdir -p /home/runner/terraform-proxmox-state
-          echo "State directory ready at /home/runner/terraform-proxmox-state"
+          set -euo pipefail
+          mkdir -p /home/runner/terraform-proxmox-state "$TF_PLUGIN_CACHE_DIR"
+          echo "Persistent state directory and provider cache ready"
 
       - name: Terraform Init
         working-directory: ${{ inputs.working-directory }}
         run: |
-          terraform init \
+          set -euo pipefail
+          terraform init -reconfigure \
             -backend-config="path=/home/runner/terraform-proxmox-state/terraform.tfstate" \
             -lock=false
+          actual_backend="$(jq -r '.backend.config.path' .terraform/terraform.tfstate)"
+          test "$actual_backend" = "/home/runner/terraform-proxmox-state/terraform.tfstate"
+          echo "Verified backend path: $actual_backend"
 
       - name: Terraform Validate
         working-directory: ${{ inputs.working-directory }}
-        run: terraform validate
+        run: terraform validate -no-color
+
+      - name: Import existing resources into an empty state
+        if: ${{ inputs.bootstrap_state }}
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          IMPORT_MAP: ${{ inputs.state_imports }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, sys
+          rows = []
+          for raw in os.environ.get("IMPORT_MAP", "").splitlines():
+              line = raw.strip()
+              if not line or line.startswith("#"):
+                  continue
+              parts = line.split("|")
+              if len(parts) != 2:
+                  raise SystemExit("Invalid import-map row; expected address|node/vmid")
+              address, import_id = (part.strip() for part in parts)
+              if not re.fullmatch(r"proxmox_virtual_environment_(?:container|vm)\.[A-Za-z0-9_]+", address):
+                  raise SystemExit("Rejected unexpected Terraform address")
+              if not re.fullmatch(r"[A-Za-z0-9_-]+/[0-9]+", import_id):
+                  raise SystemExit("Rejected unexpected Proxmox import ID")
+              rows.append((address, import_id))
+          if not rows:
+              raise SystemExit("bootstrap_state=true requires a non-empty state_imports map")
+          if len({address for address, _ in rows}) != len(rows):
+              raise SystemExit("Duplicate address in import map")
+          if len({import_id for _, import_id in rows}) != len(rows):
+              raise SystemExit("Duplicate Proxmox ID in import map")
+          with open(os.environ["RUNNER_TEMP"] + "/proxmox-import-map.txt", "w") as f:
+              for address, import_id in rows:
+                  f.write(address + "|" + import_id + "\n")
+          print(f"Validated {len(rows)} import mappings")
+          PY
+          map_file="$RUNNER_TEMP/proxmox-import-map.txt"
+          expected_addresses="$(cut -d '|' -f 1 "$map_file" | sort)"
+          current_state="$(terraform state list || true)"
+          while IFS= read -r address; do
+            [ -z "$address" ] && continue
+            if ! grep -Fxq "$address" <<< "$expected_addresses"; then
+              echo "Refusing import: unexpected address already exists in target state: $address" >&2
+              exit 1
+            fi
+          done <<< "$current_state"
+          while IFS='|' read -r address import_id; do
+            if grep -Fxq "$address" <<< "$current_state"; then
+              echo "Already present: $address"
+            else
+              echo "Importing $address from $import_id"
+              terraform import -no-color -lock=false "$address" "$import_id"
+              current_state="$(terraform state list)"
+            fi
+          done < "$map_file"
+          actual_addresses="$(terraform state list | sort)"
+          if [ "$actual_addresses" != "$expected_addresses" ]; then
+            echo "Imported state address set does not match requested map" >&2
+            diff -u <(printf '%s\n' "$expected_addresses") <(printf '%s\n' "$actual_addresses") || true
+            exit 1
+          fi
+          echo "Verified all requested resources are in state"
 
       - name: Terraform Plan
         working-directory: ${{ inputs.working-directory }}
         run: |
-          terraform plan \
-            -no-color \
-            -out=tfplan \
-            -lock=false
+          set -euo pipefail
+          terraform plan -no-color -out=tfplan -lock=false
 
       - name: Check for changes
         working-directory: ${{ inputs.working-directory }}
         id: plan-status
         run: |
-          if terraform show tfplan | grep -q "No changes"; then
-            echo "has_changes=false" >> $GITHUB_OUTPUT
+          if terraform show -no-color tfplan | grep -q "No changes"; then
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
           else
-            echo "has_changes=true" >> $GITHUB_OUTPUT
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload tfplan artifact
@@ -83,12 +157,10 @@ jobs:
           path: ${{ inputs.working-directory }}/tfplan
           retention-days: 1
 
-      - name: Cleanup
+      - name: Cleanup plan artifact only
         if: always()
         working-directory: ${{ inputs.working-directory }}
-        run: |
-          rm -rf .terraform .terraform.lock.hcl
-          echo "Cleanup complete"
+        run: rm -f tfplan
 
     outputs:
       has_changes: ${{ steps.plan-status.outputs.has_changes }}

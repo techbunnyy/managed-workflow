@@ -28,10 +28,10 @@ jobs:
     environment: terraform-prod
     env:
       PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_ENDPOINT }}
-      PROXMOX_VE_USERNAME: ${{ secrets.PROXMOX_TOKEN_ID }}
-      PROXMOX_VE_PASSWORD: ${{ secrets.PROXMOX_TOKEN_SECRET }}
+      PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_TOKEN_ID }}=${{ secrets.PROXMOX_TOKEN_SECRET }}
       PROXMOX_VE_INSECURE: ${{ secrets.PROXMOX_INSECURE }}
       TF_IN_AUTOMATION: true
+      TF_PLUGIN_CACHE_DIR: /home/runner/.terraform.d/plugin-cache
 
     steps:
       - name: Checkout code
@@ -42,17 +42,21 @@ jobs:
         with:
           terraform_version: ${{ inputs.terraform-version }}
 
-      - name: Prepare state directory
+      - name: Prepare state directory and provider cache
         run: |
-          mkdir -p /home/runner/terraform-proxmox-state
-          echo "State directory ready"
+          set -euo pipefail
+          mkdir -p /home/runner/terraform-proxmox-state "$TF_PLUGIN_CACHE_DIR"
 
       - name: Terraform Init
         working-directory: ${{ inputs.working-directory }}
         run: |
-          terraform init \
+          set -euo pipefail
+          terraform init -reconfigure \
             -backend-config="path=/home/runner/terraform-proxmox-state/terraform.tfstate" \
             -lock=false
+          actual_backend="$(jq -r '.backend.config.path' .terraform/terraform.tfstate)"
+          test "$actual_backend" = "/home/runner/terraform-proxmox-state/terraform.tfstate"
+          echo "Verified backend path: $actual_backend"
 
       - name: Download tfplan artifact
         uses: actions/download-artifact@v4
@@ -63,14 +67,10 @@ jobs:
       - name: Terraform Apply
         working-directory: ${{ inputs.working-directory }}
         run: |
-          terraform apply \
-            -no-color \
-            -auto-approve \
-            tfplan
+          set -euo pipefail
+          terraform apply -no-color -auto-approve tfplan
 
-      - name: Cleanup
+      - name: Cleanup plan artifact
         if: always()
         working-directory: ${{ inputs.working-directory }}
-        run: |
-          rm -rf .terraform .terraform.lock.hcl tfplan
-          echo "Cleanup complete"
+        run: rm -f tfplan
