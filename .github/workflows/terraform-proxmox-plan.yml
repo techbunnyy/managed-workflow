@@ -108,7 +108,17 @@ jobs:
           PY
           map_file="$RUNNER_TEMP/proxmox-import-map.txt"
           expected_addresses="$(cut -d '|' -f 1 "$map_file" | sort)"
-          current_state="$(terraform state list || true)"
+          state_path="$(jq -r '.backend.config.path' .terraform/terraform.tfstate)"
+          test "$state_path" = "/home/runner/terraform-proxmox-state/terraform.tfstate"
+          if [ -e "$state_path" ]; then
+            if [ ! -s "$state_path" ]; then
+              echo "Refusing import: configured state file exists but is empty" >&2
+              exit 1
+            fi
+            current_state="$(terraform state list)"
+          else
+            current_state=""
+          fi
           while IFS= read -r address; do
             [ -z "$address" ] && continue
             if ! grep -Fxq "$address" <<< "$expected_addresses"; then
