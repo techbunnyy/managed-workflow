@@ -21,6 +21,10 @@ on:
         type: string
         default: ''
         required: false
+    outputs:
+      has_changes:
+        description: Whether the Terraform plan contains changes
+        value: ${{ jobs.plan.outputs.has_changes }}
     secrets:
       PROXMOX_ENDPOINT:
         required: true
