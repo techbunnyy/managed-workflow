@@ -76,7 +76,7 @@ jobs:
       PROXMOX_INSECURE: ${{ secrets.PROXMOX_INSECURE }}
 
   apply-proxmox:
-    if: ${{ inputs.infra_target == 'proxmox' && github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.plan_only != true && needs.plan-proxmox.outputs.has_changes == 'true' }}
+    if: ${{ inputs.infra_target == 'proxmox' && github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.plan_only != true && needs.plan-proxmox.outputs.has_changes == 'changed' }}
     needs: plan-proxmox
     name: Terraform Apply (Proxmox)
     uses: techbunnyy/managed-workflow/.github/workflows/terraform-proxmox-apply.yml@main
