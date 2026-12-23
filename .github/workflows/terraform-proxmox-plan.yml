@@ -154,9 +154,9 @@ jobs:
         id: plan-status
         run: |
           if terraform show -no-color tfplan | grep -q "No changes"; then
-            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "has_changes=unchanged" >> "$GITHUB_OUTPUT"
           else
-            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            echo "has_changes=changed" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload tfplan artifact
