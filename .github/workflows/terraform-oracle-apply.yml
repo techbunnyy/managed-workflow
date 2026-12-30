@@ -50,8 +50,10 @@ jobs:
 
       - name: Prepare state directory
         run: |
-          mkdir -p /home/runner/terraform-oracle-state
-          echo "State directory ready"
+          STATE_PATH=/home/runner/terraform-oracle-hybrid-tfstate/terraform.tfstate
+          STATE_DIR="$(dirname "$STATE_PATH")"
+          mkdir -p "$STATE_DIR"
+          echo "State path retained: $STATE_PATH"
 
       - name: Write OCI API key
         run: |
@@ -66,8 +68,12 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
         run: |
           terraform init \
-            -backend-config="path=/home/runner/terraform-oracle-state/terraform.tfstate" \
+            -backend-config="path=/home/runner/terraform-oracle-hybrid-tfstate/terraform.tfstate" \
             -lock=false
+          actual_backend="$(jq -r '.backend.config.path' .terraform/terraform.tfstate)"
+          test "$actual_backend" = "/home/runner/terraform-oracle-hybrid-tfstate/terraform.tfstate"
+          test -f "$actual_backend"
+          echo "Verified existing Terraform state: $actual_backend"
 
       - name: Download tfplan artifact
         uses: actions/download-artifact@v4
@@ -87,6 +93,8 @@ jobs:
         if: always()
         working-directory: ${{ inputs.working-directory }}
         run: |
-          rm -rf .terraform .terraform.lock.hcl tfplan
+          rm -rf .terraform
+          rm -f .terraform.lock.hcl tfplan
           rm -f ~/.oci/oci_api_key.pem
-          echo "Cleanup complete"
+          test -f /home/runner/terraform-oracle-hybrid-tfstate/terraform.tfstate
+          echo "Cleanup complete; Terraform state retained at /home/runner/terraform-oracle-hybrid-tfstate/terraform.tfstate"
